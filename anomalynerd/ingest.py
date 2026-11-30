@@ -86,14 +86,26 @@ def _infer_order(levels):
 
 def read_csv(path, metric_col=None, entity_col=None, lower_is_better=None,
              name=None, orders=None, index_cols=None, ignore_cols=None):
-    with open(path, newline="", encoding="utf-8-sig") as f:
-        reader = csv.reader(f)
-        header = next(reader, None)
-        if not header or not any(h.strip() for h in header):
-            raise ValueError("CSV has no header")
-        data = [row for row in reader if any(c.strip() for c in row)]
-        if not data:
-            raise ValueError("CSV has no data rows")
+    try:
+        with open(path, newline="", encoding="utf-8-sig") as f:
+            lines = f.readlines()
+    except UnicodeDecodeError as exc:
+        raise ValueError(
+            f"{path}: the file is not valid UTF-8 text (bad byte at position {exc.start}). "
+            "Save it as UTF-8 CSV, for example with Excel's 'CSV UTF-8' option."
+        ) from None
+    if any("\x00" in line for line in lines):
+        raise ValueError(
+            f"{path}: the file contains NUL characters, so it is probably UTF-16 text. "
+            "Save it as UTF-8 CSV, for example with Excel's 'CSV UTF-8' option."
+        )
+    reader = csv.reader(lines)
+    header = next(reader, None)
+    if not header or not any(h.strip() for h in header):
+        raise ValueError("CSV has no header")
+    data = [row for row in reader if any(c.strip() for c in row)]
+    if not data:
+        raise ValueError("CSV has no data rows")
     cols = {h: [row[i] if i < len(row) else "" for row in data] for i, h in enumerate(header)}
     name = name or Path(path).name
     orders = orders or {}
