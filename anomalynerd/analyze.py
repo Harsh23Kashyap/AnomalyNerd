@@ -24,6 +24,8 @@ def score(flags: list[Flag]) -> list[Flag]:
         elif f.type == "cat_exception":
             # support is fraction the rule holds; higher support + fewer fails = higher priority
             hi = sup >= 0.9; med = sup >= 0.75
+        elif f.type == "duplicate" and f.detail.get("kind") == "column_copy":
+            hi = True; med = True
         elif f.type == "duplicate" and f.detail.get("kind") == "row_copy":
             # a copied row: weighed by how unlikely the matching numbers are by chance
             bits = f.detail.get("bits", 0.0)
@@ -147,7 +149,9 @@ def analyze(t: TidyTable, expected_monotonic: dict | None = None, expect_flat: l
     # PDF/LaTeX report already lists such tables under "what could not be checked".
     """Run every detector on a table and return the scored flags. Returns an empty list when the table looks like a garbled parse."""
     if is_pathological(t):
-        return []
+        # a raw data file (one row per subject) trips the axis gate; only the shared-values
+        # check, which compares groups rather than every level combination, still applies
+        return score(detectors.detect_shared_values(t))
 
     idx = detectors.index_like_axes(t)
     flags = []
