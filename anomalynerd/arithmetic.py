@@ -23,7 +23,13 @@ _TOTAL = re.compile(r"^\s*(?:grand\s+)?(?:total|sum)\s*[:.]?\s*$", re.I)
 _MEAN = re.compile(r"^\s*(?:avg|average|mean)\s*[:.]?\s*$", re.I)
 _BOUNDED = re.compile(r"\b(?:p[- ]?values?|p[- ]?val|accuracy|acc|precision|recall|f1|f-1|auc|auroc|probability|prob)\b", re.I)
 _CHANGE = re.compile(r"\u0394|\\delta|delta|diff|change|gain|improv|drop|\bvs\b", re.I)
-_INTERVAL = re.compile(r"^\s*([+-]?\d*\.?\d+)\s*[\[(]\s*([+-]?\d*\.?\d+)\s*(?:,|;|\u2013|--|to)\s*([+-]?\d*\.?\d+)\s*[\])]\s*$")
+_NUM = r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?"
+_INTERVAL = re.compile(r"^\s*(" + _NUM + r")\s*[\[(]\s*(" + _NUM + r")\s*(?:,|;|\u2013|--|to)\s*(" + _NUM + r")\s*[\])]\s*$")
+
+
+def _interval_text(raw):
+    """Printed intervals use the unicode minus, percent signs and e-notation as papers do."""
+    return raw.replace("\u2212", "-").replace("%", "")
 
 
 def _decimals(raw):
@@ -170,7 +176,7 @@ def _intervals(table, header, rows):
     flags = []
     for r in rows:
         for j, raw in enumerate(r):
-            m = _INTERVAL.match(raw) if isinstance(raw, str) else None
+            m = _INTERVAL.match(_interval_text(raw)) if isinstance(raw, str) else None
             if not m:
                 continue
             x, a, b = (float(g) for g in m.groups())
