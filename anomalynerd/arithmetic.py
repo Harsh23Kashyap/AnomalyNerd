@@ -23,13 +23,24 @@ _TOTAL = re.compile(r"^\s*(?:grand\s+)?(?:total|sum)\s*[:.]?\s*$", re.I)
 _MEAN = re.compile(r"^\s*(?:avg|average|mean)\s*[:.]?\s*$", re.I)
 _BOUNDED = re.compile(r"\b(?:p[- ]?values?|p[- ]?val|accuracy|acc|precision|recall|f1|f-1|auc|auroc|probability|prob)\b", re.I)
 _CHANGE = re.compile(r"\u0394|\\delta|delta|diff|change|gain|improv|drop|\bvs\b", re.I)
-_NUM = r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?"
-_INTERVAL = re.compile(r"^\s*(" + _NUM + r")\s*[\[(]\s*(" + _NUM + r")\s*(?:,|;|\u2013|--|to)\s*(" + _NUM + r")\s*[\])]\s*$")
+_NUM = r"[+-]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\d+,\d+|\.\d+)(?:[eE][+-]?\d+)?"
+_INTERVAL = re.compile(r"^\s*(" + _NUM + r")\s*(%?)\s*[\[(]\s*(" + _NUM + r")\s*(%?)\s*(?:,|;|\u2013|--|to)\s*(" + _NUM + r")\s*(%?)\s*[\])]\s*$")
 
 
 def _interval_text(raw):
-    """Printed intervals use the unicode minus, percent signs and e-notation as papers do."""
-    return raw.replace("\u2212", "-").replace("%", "")
+    """Printed intervals use the unicode or fullwidth minus as papers do. Percent signs are
+    kept: the estimate and its interval do not always carry them on the same side."""
+    return raw.replace("\u2212", "-").replace("\uFF0D", "-")
+
+
+def _num_value(text):
+    """1,234.5 and 1,234 read with thousands separators; 1,5 reads as a decimal comma."""
+    if "," in text:
+        if "." in text or text.count(",") > 1 or len(text.rsplit(",", 1)[1]) == 3:
+            text = text.replace(",", "")
+        else:
+            text = text.replace(",", ".")
+    return float(text)
 
 
 def _decimals(raw):
@@ -179,7 +190,10 @@ def _intervals(table, header, rows):
             m = _INTERVAL.match(_interval_text(raw)) if isinstance(raw, str) else None
             if not m:
                 continue
-            x, a, b = (float(g) for g in m.groups())
+            x, a, b = (_num_value(g) for g in (m.group(1), m.group(3), m.group(5)))
+            if not m.group(2) and (m.group(4) or m.group(6)) and abs(x) <= 1:
+                # the estimate dropped the percent sign its interval carries: 0.12 with [10%, 14%] means 12%
+                x *= 100
             lo, hi = min(a, b), max(a, b)
             if not lo <= x <= hi:
                 col = header[j] if j < len(header) else f"col{j}"
