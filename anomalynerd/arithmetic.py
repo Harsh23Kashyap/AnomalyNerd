@@ -24,7 +24,7 @@ _MEAN = re.compile(r"^\s*(?:avg|average|mean)\s*[:.]?\s*$", re.I)
 _BOUNDED = re.compile(r"\b(?:p[- ]?values?|p[- ]?val|accuracy|acc|precision|recall|f1|f-1|auc|auroc|probability|prob)\b", re.I)
 _CHANGE = re.compile(r"\u0394|\\delta|delta|diff|change|gain|improv|drop|\bvs\b", re.I)
 _NUM = r"[+-]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\d+,\d+|\.\d+)(?:[eE][+-]?\d+)?"
-_INTERVAL = re.compile(r"^\s*(" + _NUM + r")\s*(%?)\s*[\[(]\s*(" + _NUM + r")\s*(%?)\s*(?:,|;|\u2013|--|to)\s*(" + _NUM + r")\s*(%?)\s*[\])]\s*$")
+_INTERVAL = re.compile(r"^\s*(" + _NUM + r")\s*(%?)\s*[\[(]\s*(" + _NUM + r")\s*(%?)\s*(?:,|;|\u2013|--|to)\s*(" + _NUM + r")\s*(%?)\s*[\])]\s*(%?)\s*$")
 
 
 def _interval_text(raw):
@@ -191,7 +191,7 @@ def _intervals(table, header, rows):
             if not m:
                 continue
             x, a, b = (_num_value(g) for g in (m.group(1), m.group(3), m.group(5)))
-            if not m.group(2) and (m.group(4) or m.group(6)) and abs(x) <= 1:
+            if not m.group(2) and (m.group(4) or m.group(6) or m.group(7)) and abs(x) <= 1:
                 # the estimate dropped the percent sign its interval carries: 0.12 with [10%, 14%] means 12%
                 x *= 100
             lo, hi = min(a, b), max(a, b)
