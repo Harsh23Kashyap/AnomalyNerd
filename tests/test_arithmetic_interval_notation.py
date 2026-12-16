@@ -41,3 +41,28 @@ def test_estimate_inside_interval_is_not_flagged_in_paper_notation(cell):
 def test_ascii_forms_still_work():
     assert kinds("0.9 [0.1, 0.5]") == ["estimate_outside_interval"]
     assert kinds("0.3 [0.1, 0.5]") == []
+
+
+@pytest.mark.parametrize("cell", [
+    "\uff0d0.9 [\uff0d0.5, 0.2]",          # fullwidth minus
+    "\uff11\uff12.\uff15% [\uff11\uff10.\uff11%, \uff11\uff14.\uff10%]",  # fullwidth digits/percent, inside -> no flag below
+    "1,234 [1,000, 1,100]",               # thousands separators, outside
+    "12,345.6 [10,000, 12,000]",
+    "0.20 [10.1%, 14.0%]",                # proportion estimate, percent bounds
+    "20.0% [0.101, 0.140]",               # percent estimate, proportion bounds
+])
+def test_followup_notations_flagged_or_not(cell):
+    expect = [] if cell.startswith("\uff11") else ["estimate_outside_interval"]
+    assert kinds(cell) == expect
+
+
+@pytest.mark.parametrize("cell", [
+    "\uff0d0.3 [\uff0d0.5, 0.2]",
+    "1,050 [1,000, 1,100]",
+    "0.125 [10.1%, 14.0%]",
+    "12.5% [0.101, 0.140]",
+    "20% [10, 30]",                       # percent points, unsigned bounds > 1
+    "0.5 [0.1, 0.9]",                     # bound comma is not a thousands separator
+])
+def test_followup_notations_inside_not_flagged(cell):
+    assert kinds(cell) == []
