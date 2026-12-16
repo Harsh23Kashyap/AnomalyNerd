@@ -66,3 +66,16 @@ def test_followup_notations_flagged_or_not(cell):
 ])
 def test_followup_notations_inside_not_flagged(cell):
     assert kinds(cell) == []
+
+
+@pytest.mark.parametrize("cell", [
+    "\uff10.\uff19 \uff3b\uff10.\uff11, \uff10.\uff15\uff3d",                     # fullwidth digits and brackets, outside
+    "\uff10.9 \uff3b\uff10.1\uff05, \uff10.5\uff05\uff3d",                        # fullwidth percent bounds, outside
+    "\uff10.20 \uff3b\uff11\uff10.\uff11\uff05, \uff11\uff14.\uff10\uff05\uff3d",  # fullwidth percent/proportion mix, outside
+])
+def test_fullwidth_forms_are_flagged_when_outside(cell):
+    assert kinds(cell) == ["estimate_outside_interval"]
+
+
+def test_fullwidth_percent_proportion_mix_inside_is_not_flagged():
+    assert kinds("\uff10.125 \uff3b\uff11\uff10.\uff11\uff05, \uff11\uff14.\uff10\uff05\uff3d") == []
