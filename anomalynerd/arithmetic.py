@@ -15,6 +15,7 @@ a subset of columns) fails the rule in most rows and is left alone. A flag here 
 numbers cannot both be right.
 """
 import re
+import unicodedata
 
 from .ingest import _parse_number
 from .model import MISSING, Flag
@@ -23,7 +24,38 @@ _TOTAL = re.compile(r"^\s*(?:grand\s+)?(?:total|sum)\s*[:.]?\s*$", re.I)
 _MEAN = re.compile(r"^\s*(?:avg|average|mean)\s*[:.]?\s*$", re.I)
 _BOUNDED = re.compile(r"\b(?:p[- ]?values?|p[- ]?val|accuracy|acc|precision|recall|f1|f-1|auc|auroc|probability|prob)\b", re.I)
 _CHANGE = re.compile(r"\u0394|\\delta|delta|diff|change|gain|improv|drop|\bvs\b", re.I)
-_INTERVAL = re.compile(r"^\s*([+-]?\d*\.?\d+)\s*[\[(]\s*([+-]?\d*\.?\d+)\s*(?:,|;|\u2013|--|to)\s*([+-]?\d*\.?\d+)\s*[\])]\s*$")
+# thousands separators only in proper groups, so the comma separating the
+# interval bounds ("[0.1, 0.9]") is never swallowed into a number
+_NUM = r"[+-]?(?:\d{1,3}(?:,\d{3})+(?:\.\d*)?|\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?"
+_INTERVAL = re.compile(r"^\s*(" + _NUM + r")\s*(%?)\s*[\[(]\s*(" + _NUM + r")\s*(%?)\s*(?:,|;|\u2013|--|to)\s*(" + _NUM + r")\s*(%?)\s*[\])]\s*$")
+
+
+def _interval_text(raw):
+    """Printed intervals use the unicode minus, percent signs and e-notation as papers do.
+
+    NFKC also folds fullwidth forms (\uff0d minus, fullwidth digits, \uff05, fullwidth
+    brackets/commas) that CJK-typeset papers print, to their ASCII equivalents.
+    """
+    return unicodedata.normalize("NFKC", raw).replace("\u2212", "-")
+
+
+def _interval_values(m):
+    """(estimate, lo, hi) from an _INTERVAL match, on one common scale.
+
+    A percent sign on only some of the three numbers is a scale mix, not a
+    disagreement: "0.20 [10.1%, 14.0%]" and "20.0% [0.101, 0.140]" both put the
+    estimate outside. When the unsigned numbers are proportion-sized (<= 1 in
+    magnitude) the signed ones are read as percents of that proportion. When
+    they are larger ("20% [10, 30]") the unsigned numbers are already in
+    percent points, so the signs are simply dropped, as before.
+    """
+    vals = [float(g.replace(",", "")) for g in (m.group(1), m.group(3), m.group(5))]
+    pct = [bool(g) for g in (m.group(2), m.group(4), m.group(6))]
+    if any(pct) and not all(pct):
+        unsigned = [abs(v) for v, p in zip(vals, pct) if not p]
+        if unsigned and max(unsigned) <= 1.0:
+            vals = [v / 100.0 if p else v for v, p in zip(vals, pct)]
+    return vals[0], min(vals[1], vals[2]), max(vals[1], vals[2])
 
 
 def _decimals(raw):
@@ -170,11 +202,10 @@ def _intervals(table, header, rows):
     flags = []
     for r in rows:
         for j, raw in enumerate(r):
-            m = _INTERVAL.match(raw) if isinstance(raw, str) else None
+            m = _INTERVAL.match(_interval_text(raw)) if isinstance(raw, str) else None
             if not m:
                 continue
-            x, a, b = (float(g) for g in m.groups())
-            lo, hi = min(a, b), max(a, b)
+            x, lo, hi = _interval_values(m)
             if not lo <= x <= hi:
                 col = header[j] if j < len(header) else f"col{j}"
                 flags.append(_flag(table, "estimate_outside_interval", {"row": _label(r), "column": col},
