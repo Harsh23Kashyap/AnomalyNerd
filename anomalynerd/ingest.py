@@ -86,17 +86,44 @@ def _infer_order(levels):
 
 def read_csv(path, metric_col=None, entity_col=None, lower_is_better=None,
              name=None, orders=None, index_cols=None, ignore_cols=None):
-    with open(path, newline="", encoding="utf-8-sig") as f:
-        reader = csv.reader(f)
-        header = next(reader, None)
-        if not header or not any(h.strip() for h in header):
-            raise ValueError("CSV has no header")
-        data = [row for row in reader if any(c.strip() for c in row)]
-        if not data:
-            raise ValueError("CSV has no data rows")
+    try:
+        with open(path, newline="", encoding="utf-8-sig") as f:
+            reader = csv.reader(f)
+            header = next(reader, None)
+            if not header or not any(h.strip() for h in header):
+                raise ValueError("CSV has no header")
+            data = [row for row in reader if any(c.strip() for c in row)]
+            if not data:
+                raise ValueError("CSV has no data rows")
+    except FileNotFoundError:
+        raise ValueError(f"Cannot read {path}: no such file") from None
+    except IsADirectoryError:
+        raise ValueError(f"Cannot read {path}: that is a directory, not a CSV file") from None
+    except PermissionError:
+        raise ValueError(f"Cannot read {path}: permission denied") from None
+    except UnicodeDecodeError:
+        raise ValueError(
+            f"Cannot read {path}: it is not UTF-8 text. Save the table as a UTF-8 CSV and try again."
+        ) from None
+    except OSError as error:
+        raise ValueError(f"Cannot read {path}: {error.strerror or error}") from None
     cols = {h: [row[i] if i < len(row) else "" for row in data] for i, h in enumerate(header)}
     name = name or Path(path).name
     orders = orders or {}
+
+    # A name the table does not contain is a typo, not a silent no-op: say which
+    # columns exist instead of failing later with a bare KeyError or ignoring it.
+    for label, value in (("metric", metric_col), ("entity", entity_col)):
+        if value is not None and value not in header:
+            raise ValueError(
+                f"No column named {value!r} in {name}. Columns: {', '.join(repr(h) for h in header)}"
+            )
+    for value in (ignore_cols or []):
+        if value not in header:
+            raise ValueError(
+                f"Cannot ignore {value!r}: no column with that name in {name}. "
+                f"Columns: {', '.join(repr(h) for h in header)}"
+            )
 
     numeric_cols = [h for h in header if _looks_numeric(cols[h])]
     cat_cols = [h for h in header if h not in numeric_cols]
