@@ -2,14 +2,7 @@
 from __future__ import annotations
 import argparse, sys, json
 
-from .analyze_pdf import analyze_source, format_report, validate_detector_seconds
-
-
-def _detector_seconds(value):
-    try:
-        return validate_detector_seconds(float(value))
-    except ValueError as e:
-        raise argparse.ArgumentTypeError(str(e)) from None
+from .analyze_pdf import analyze_source, format_report
 
 
 def main(argv=None):
@@ -22,8 +15,7 @@ def main(argv=None):
     ap.add_argument("--expect-flat", nargs="*", default=None,
                     help="Axis names that should be flat/random (a trend there is a real "
                          "anomaly, e.g. a lottery)")
-    ap.add_argument("--detector-seconds", type=_detector_seconds, default=4.0,
-                    help="Per-detector time limit in seconds, in (0, 300] (default 4)")
+    ap.add_argument("--detector-seconds", type=float, default=4.0)
     ap.add_argument("--checkpoint-dir", default=None)
     ap.add_argument("--json", action="store_true", help="Emit JSON instead of a text report")
     args = ap.parse_args(argv)
