@@ -26,13 +26,22 @@ def _norm_metric(name: str) -> str:
 
 def _precision_parts(token: str) -> tuple:
     """Mantissa decimal count and integer exponent, without float scaling."""
+    # Ingest accepts the unicode minus and magnitude suffixes ("1.5M"), so
+    # the printed precision must be read on the same scale as the value:
+    # "1.5M" reports to the nearest 100000, not the nearest 0.1.
+    token = token.replace("\u2212", "-")
     m = re.match(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)", token)
     if not m:
         return 0, 0
     mant = m.group(0).lstrip("+-")
     decimals = len(mant.split(".")[1]) if "." in mant else 0
-    exp = re.search(r"(?:[eE]|10\^\{?)([+-]?\d+)\}?", token[m.end():])
-    exponent = int(exp.group(1)) if exp else 0
+    rest = token[m.end():]
+    exp = re.search(r"(?:[eE]|10\^\{?)([+-]?\d+)\}?", rest)
+    if exp:
+        exponent = int(exp.group(1))
+    else:
+        mag = re.match(r"\s?([kKMB])(?=$|[\s\[(])", rest)
+        exponent = {"k": 3, "K": 3, "M": 6, "B": 9}[mag.group(1)] if mag else 0
     return decimals, exponent
 
 
