@@ -55,20 +55,14 @@ def _extract_checkable(text: str) -> set:
     # a leading "Table N" / "Figure N" index, and 4-digit years (1900-2099). These are
     # metadata, not table values, so counting them would be noise.
     t2 = re.sub(r"\b(table|figure|fig|tab)\.?\s*\d+", " ", t)
-    # A hyphen between two numbers is a range ("0.91-0.93"), not a minus sign:
-    # only take the sign when it does not follow a digit or decimal point.
-    # Thousands separators and scientific notation are single values.
-    for num in re.findall(
-            r"(?:(?<![\d.,])-)?(?:\d{1,3}(?:,\d{3})+|\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?", t2):
+    for num in re.findall(r"-?\d+\.?\d*", t2):
         try:
-            v = float(num.replace(",", ""))
+            v = float(num)
         except ValueError:
             continue
-        if "," not in num and 1900 <= v <= 2099 and v.is_integer():   # a year -> metadata, skip
+        if 1900 <= v <= 2099 and float(num).is_integer():   # a year -> metadata, skip
             continue
-        # Two decimals normally; keep small magnitudes exact so 1e-3 and 2e-3
-        # do not both collapse to a shared 0.0 claim.
-        claims.add(("value", round(v, 2) if abs(v) >= 0.01 else v))
+        claims.add(("value", round(v, 2)))
     return claims
 
 
