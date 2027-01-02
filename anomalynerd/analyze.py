@@ -96,16 +96,30 @@ def _suppress_index_axis(flags, index_axes):
 
 
 def _drop_duplicate_outliers(flags):
-    """A cell found by both the grid check and another outlier check is reported once."""
-    seen = {}
+    """A cell found by both the grid check and another outlier check is reported once.
+
+    The match must be the same CELL, not merely the same value: two different
+    cells can share a value, and suppressing the grid flag for the second one
+    would silently drop a distinct finding."""
+    def cell_coords(f):
+        coords = dict(f.coords or {})
+        if f.axis and "at" in f.detail:
+            coords.setdefault(f.axis, f.detail["at"])
+        return coords
+
+    seen = []   # (rounded value, cell coords) of non-grid point outliers
     for f in flags:
         if f.type == "point_outlier" and f.detail.get("mode") != "grid_residual":
-            seen.setdefault(round(float(f.detail.get("value", 0.0)), 6), []).append(f)
+            seen.append((round(float(f.detail.get("value", 0.0)), 6), cell_coords(f)))
     out = []
     for f in flags:
-        if f.type == "point_outlier" and f.detail.get("mode") == "grid_residual" \
-                and round(float(f.detail.get("value", 0.0)), 6) in seen:
-            continue
+        if f.type == "point_outlier" and f.detail.get("mode") == "grid_residual":
+            value = round(float(f.detail.get("value", 0.0)), 6)
+            grid_coords = cell_coords(f)
+            if any(value == v and all(coords.get(k) == val
+                                      for k, val in grid_coords.items())
+                   for v, coords in seen):
+                continue
         out.append(f)
     return out
 

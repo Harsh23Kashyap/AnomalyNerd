@@ -17,7 +17,7 @@ import sys
 import tempfile
 
 SCHEMA = 1
-SUPPORTED = {'.pdf', '.tex', '.docx', '.xlsx', '.html', '.htm'}
+SUPPORTED = {'.pdf', '.tex', '.docx', '.xlsx', '.html', '.htm', '.md', '.markdown'}
 
 
 def _atomic_json(path, value):

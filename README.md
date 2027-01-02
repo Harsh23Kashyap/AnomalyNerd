@@ -80,6 +80,7 @@ python -m anomalynerd.pdf_cli paper.tex            # LaTeX source (far cleaner e
 python -m anomalynerd.pdf_cli paper.docx           # a Word document: every table, plus statistics in the text
 python -m anomalynerd.pdf_cli results.xlsx         # an Excel workbook: each sheet is read as a table
 python -m anomalynerd.pdf_cli results.html         # an HTML page: every <table>, plus statistics in the text
+python -m anomalynerd.pdf_cli paper.md             # Markdown: every pipe table, plus statistics in the prose
 python -m anomalynerd.pdf_cli paper.pdf --json
 ```
 
@@ -88,6 +89,13 @@ they are read exactly, with column/row spans expanded to the grid a reader sees;
 between tables is scanned for reported statistics, as with Word. Reading HTML uses only the
 Python standard library: nothing is downloaded, and links, scripts and remote assets in the
 file are ignored.
+
+Markdown files (a paper draft, a README results section) store tables as pipe tables, so they
+are read exactly too: the header and delimiter rows must agree, inline formatting is unwrapped
+to the text a reader sees, and the prose between tables is scanned for reported statistics, as
+with HTML. Tables inside fenced code blocks are examples, not results, so they are skipped.
+Reading Markdown uses only the Python standard library: nothing is downloaded, and links and
+image URLs in the file are never followed.
 
 Prefer the LaTeX source when you have it: a compiled PDF often stores tables as
 borderless layouts or images that cannot be extracted cleanly, whereas LaTeX ``tabular``
@@ -160,7 +168,7 @@ bin or group) — AnomalyNerd is a results-table scanner, not a raw big-data ML 
 ### Local web page
 
 A small web page lets you upload a file and browse the flagged anomalies, filtered by priority.
-It accepts CSV, Excel, PDF, LaTeX, Word and HTML files.
+It accepts CSV, Excel, PDF, LaTeX, Word, HTML and Markdown files.
 
 ```bash
 pip install -r web/requirements.txt
@@ -184,6 +192,7 @@ anomalynerd/            the library
   latex_ingest.py       finds results tables in LaTeX source
   office_ingest.py      reads tables from Word (.docx) and Excel (.xlsx) files
   html_ingest.py        reads tables and statistics from local HTML pages (stdlib only)
+  markdown_ingest.py    reads pipe tables and statistics from local Markdown files (stdlib only)
   stat_tests.py         statcheck, GRIM and Benford checks
   bounded.py            runs each detector with a time limit
   html_report.py        writes the local review page
@@ -200,8 +209,8 @@ DESIGN.md               the full design notes (detectors, edge cases, validation
 - It **points, it doesn't diagnose** — it tells you *where* to look, not *why*.
 - Telling a genuine regime-shift from an accelerating trend is hard; such cases are reported
   as **low-confidence candidates**, not certainties.
-- Input can be CSV, Excel, PDF, LaTeX, Word or HTML. PDF is the least reliable, because tables have to be
-  reconstructed from the page layout; prefer the LaTeX source, Word, Excel or HTML when you have them.
+- Input can be CSV, Excel, PDF, LaTeX, Word, HTML or Markdown. PDF is the least reliable, because tables have to be
+  reconstructed from the page layout; prefer the LaTeX source, Word, Excel, HTML or Markdown when you have them.
 
 ### Bounded article review (local)
 
