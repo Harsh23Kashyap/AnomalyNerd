@@ -67,6 +67,22 @@ compete: a table of raw observations, a hyperparameter table, rows that are benc
 row labels that are numbers. Use `--no-takeaway` to leave it out. It is a suggestion; writing
 styles differ, and an author may draw a different conclusion from the same numbers.
 
+### Compare two versions of a table
+
+The detectors flag odd spots inside one table. The other moment a number
+goes wrong is between versions: a re-run, a copy into the camera-ready, a
+column pasted one row off. `compare` aligns the old and new CSV by row
+key (first column, or `--key`) and column header, so reordering is not a
+change, and neither is rounding (`0.910` vs `0.91`). It reports sign
+flips, magnitude jumps (10x or more, the classic misplaced decimal),
+large relative moves, values that became missing, plain changes, and
+rows/columns added or removed:
+
+```bash
+python -m anomalynerd.compare old.csv new.csv            # exit 1 if a change looks like a typo
+python -m anomalynerd.compare old.csv new.csv --key method --json
+```
+
 ### Analyze a whole article (PDF, LaTeX, Word or Excel)
 
 AnomalyNerd can read the results tables out of a paper, run the pattern detectors on
